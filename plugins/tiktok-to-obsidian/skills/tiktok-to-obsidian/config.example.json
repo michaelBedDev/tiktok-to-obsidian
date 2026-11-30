@@ -1,0 +1,24 @@
+{
+  "browser": "chrome",
+  "browser_profile": null,
+  "keyring": null,
+  "archive_folder": "TikTok",
+  "work_dir": "~/.cache/tiktok-to-obsidian",
+  "language": "en",
+  "whisper": { "enabled": true, "model": "small", "device": "auto" },
+  "ocr": { "enabled": true },
+  "collections": {
+    "Japan": {
+      "archive": "TikTok Japan",
+      "targets": ["Trips/Japan 2027/Japan tips.md", "Trips/Japan 2027/Places.md", "Trips/Japan 2027/Shopping.md"]
+    },
+    "piano": {
+      "archive": "TikTok Piano",
+      "targets": ["Hobbies/Piano.md"]
+    },
+    "3D printing": {
+      "archive": "TikTok 3D Printing",
+      "targets": ["Projects/3D printer.md"]
+    }
+  }
+}

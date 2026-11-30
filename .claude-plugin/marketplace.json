@@ -1,0 +1,16 @@
+{
+  "name": "tiktok-to-obsidian",
+  "description": "Turn the TikToks you saved into real Obsidian notes.",
+  "owner": {
+    "name": "michaelBedDev",
+    "url": "https://github.com/michaelBedDev"
+  },
+  "plugins": [
+    {
+      "name": "tiktok-to-obsidian",
+      "source": "./plugins/tiktok-to-obsidian",
+      "description": "Watches your saved TikToks for you (subtitles, Whisper, OCR) and distills the tips, places, songs and tools into the notes you already have, plus one archive note per collection. Only new videos each run.",
+      "version": "0.1.0"
+    }
+  ]
+}

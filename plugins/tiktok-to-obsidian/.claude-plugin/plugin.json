@@ -1,0 +1,13 @@
+{
+  "name": "tiktok-to-obsidian",
+  "version": "0.1.0",
+  "description": "Watches your saved TikToks for you (subtitles, Whisper, OCR) and distills the tips, places, songs and tools into the notes you already have, plus one archive note per collection. Only new videos each run.",
+  "author": {
+    "name": "michaelBedDev",
+    "url": "https://github.com/michaelBedDev"
+  },
+  "homepage": "https://github.com/michaelBedDev/tiktok-to-obsidian",
+  "repository": "https://github.com/michaelBedDev/tiktok-to-obsidian",
+  "license": "MIT",
+  "keywords": ["tiktok", "obsidian", "pkm", "notes", "whisper", "ocr", "second-brain"]
+}
