@@ -6,7 +6,7 @@
   "work_dir": "~/.cache/tiktok-to-obsidian",
   "language": "en",
   "whisper": { "enabled": true, "model": "small", "device": "auto" },
-  "ocr": { "enabled": true },
+  "ocr": { "enabled": true, "with_speech": true },
   "collections": {
     "Japan": {
       "archive": "TikTok Japan",

@@ -1,38 +1,46 @@
 """Turn each pending TikTok into a small text file: description + speech + on-screen text.
 
-Usage: run.sh extract.py <vault> [collection ...] [--limit N]
+Usage: run.sh extract.py <vault> [collection ...] [--limit N] [--redo]
 
 Sources, cheapest first:
   1. the description and music (already in the API data)
   2. speech: TikTok's own subtitles when the video has them, otherwise Whisper (optional)
-  3. on-screen text with RapidOCR (optional), only for photo carousels and videos with little or no speech
-     (on videos with speech the on-screen text usually repeats the subtitles)
+  3. on-screen text with RapidOCR (optional). When someone is talking, only the lines that add something
+     to the speech are kept: names, prices, addresses (ocr.with_speech = false skips those videos)
 
 Output: <work>/texts/<id>.txt. Resumable: <work>/state.json remembers finished ids.
+--redo processes the given collections again, also the videos already in the archive, unless this version
+of the script already did them.
 Videos are downloaded to a temp folder and deleted right after.
 """
+import atexit
 import glob
 import json
 import os
-import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I mode does not add the script dir
-from common import browser_cookies, load_config, tiktok_session, video_url
+from common import (browser_cookies, load_config, norm, not_spoken, original_first, place, subtitles_to_text,
+                    tiktok_session, video_url)
 
 args = sys.argv[1:]
+redo = "--redo" in args
+if redo:
+    args.remove("--redo")
 limit = None
 if "--limit" in args:
     i = args.index("--limit"); limit = int(args[i + 1]); del args[i:i + 2]
 cfg = load_config(args[0])
 wanted = args[1:]
+if redo and not wanted:
+    sys.exit("--redo needs the collections to process again")
 work = cfg["work_dir"]
 os.makedirs(f"{work}/texts", exist_ok=True)
 os.makedirs(f"{work}/tmp", exist_ok=True)
@@ -40,16 +48,27 @@ os.makedirs(f"{work}/tmp", exist_ok=True)
 jar = browser_cookies(cfg)
 s = tiktok_session(jar)
 
-# A cookie file for yt-dlp (age-restricted videos need the session). Deleted at the end.
+# A cookie file for yt-dlp (age-restricted videos need the session). Only the user can read it, and it is
+# deleted however the script ends.
 from yt_dlp import YoutubeDL
 from yt_dlp.cookies import YoutubeDLCookieJar
 COOKIES = f"{work}/cookies.txt"
+
+
+def remove_cookies():
+    if os.path.exists(COOKIES):
+        os.remove(COOKIES)
+
+
+atexit.register(remove_cookies)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # a plain kill would skip atexit
+remove_cookies()
+os.close(os.open(COOKIES, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600))
 _jar = YoutubeDLCookieJar(COOKIES)
 for c in jar:
     if "tiktok" in c.domain:
         _jar.set_cookie(c)
 _jar.save(ignore_discard=True, ignore_expires=True)
-os.chmod(COOKIES, 0o600)
 
 # ---------- Whisper (optional) ----------
 model = None
@@ -82,10 +101,6 @@ def ocr(img):
     return [r[1] for r in (result or []) if float(r[2]) >= 0.8 and sum(ch.isalpha() for ch in r[1]) >= 3]
 
 
-def norm(t):
-    return re.sub(r"[^\w]+", " ", unicodedata.normalize("NFKC", t).lower()).strip()
-
-
 def ocr_images(paths):
     seen, out = set(), []
     with ThreadPoolExecutor(4) as ex:
@@ -98,6 +113,7 @@ def ocr_images(paths):
 
 
 # ---------- state ----------
+DONE = "ok v2"  # change it when the texts get better, so --redo knows which ones are old
 state_lock = threading.Lock()
 state_path = f"{work}/state.json"
 state = json.load(open(state_path)) if os.path.exists(state_path) else {}
@@ -112,30 +128,8 @@ def save_state(vid, value):
 
 
 # ---------- speech ----------
-def subtitles_to_text(raw):
-    if raw.lstrip().startswith("{"):  # some subtitles come as JSON {"utterances": [...]}
-        try:
-            return " ".join(u.get("text", "") for u in json.loads(raw).get("utterances", []))
-        except ValueError:
-            pass
-    lines, prev = [], None
-    for line in raw.splitlines():
-        line = line.strip()
-        if not line or line == "WEBVTT" or "-->" in line or line.isdigit():
-            continue
-        if line != prev:
-            lines.append(line)
-        prev = line
-    return " ".join(lines)
-
-
 def tiktok_subtitles(item):
-    infos = (item.get("video") or {}).get("subtitleInfos") or []
-    # prefer the language the notes are written in, then English
-    lang = cfg["language"]
-    infos.sort(key=lambda x: (0 if (x.get("LanguageCodeName") or "").startswith(lang) else
-                              1 if (x.get("LanguageCodeName") or "").startswith("eng") else 2))
-    for info in infos:
+    for info in original_first((item.get("video") or {}).get("subtitleInfos") or []):
         try:
             r = s.get(info["Url"], timeout=30)
             if r.status_code == 200 and r.text.strip():
@@ -177,6 +171,8 @@ def process(item, collection):
                 f"music: {music.get('title', '')} — {music.get('authorName', '')}",
                 f"description: {(item.get('desc') or '').strip()}"]
         body = []
+        if place(item):
+            head.append(f"place: {place(item)}")
         if item.get("imagePost"):
             head.append("type: photo carousel")
             images = []
@@ -191,12 +187,16 @@ def process(item, collection):
                             break
                     except Exception:  # noqa: BLE001
                         pass
+            expected = len(item["imagePost"].get("images") or [])
+            if len(images) < expected:  # an expired link would otherwise leave an empty text marked as done
+                raise RuntimeError(f"only {len(images)} of {expected} photos downloaded; run sync.py again")
             text = ocr_images(images) if cfg["ocr"]["enabled"] else []
             body.append(f"## text in the photos ({len(images)} photos)\n" + "\n".join(text))
         else:
             speech, lang = tiktok_subtitles(item)
             source = f"TikTok subtitles ({lang})" if speech else None
-            need_video = (not speech and model is not None) or cfg["ocr"]["enabled"]
+            need_ocr = cfg["ocr"]["enabled"] and (cfg["ocr"]["with_speech"] or len(speech or "") < 150)
+            need_video = need_ocr or (not speech and model is not None)
             video = None
             if need_video:
                 with YoutubeDL({"quiet": True, "no_warnings": True, "format_sort": ["+size", "+br"],
@@ -207,12 +207,17 @@ def process(item, collection):
                 speech, lang = whisper(video)
                 source = f"whisper ({lang})" if speech else "no speech"
             body.append(f"## speech [{source or 'no speech'}]\n{speech or '(none)'}")
-            if video and cfg["ocr"]["enabled"] and len(speech or "") < 150:
-                subprocess.run(["ffmpeg", "-loglevel", "error", "-i", video, "-vf", "fps=1/2,mpdecimate,scale=540:-2",
+            talking = len(speech or "") >= 150
+            if video and need_ocr and (cfg["ocr"]["with_speech"] or not talking):
+                rate = "1/4" if talking else "1/2"  # captions change all the time; names stay longer
+                subprocess.run(["ffmpeg", "-loglevel", "error", "-i", video, "-vf", f"fps={rate},mpdecimate,scale=540:-2",
                                 "-fps_mode", "vfr", f"{tmp}/f%03d.png"], check=False)
-                body.append("## on-screen text (OCR)\n" + "\n".join(ocr_images(sorted(glob.glob(f"{tmp}/f*.png")))))
+                lines = ocr_images(sorted(glob.glob(f"{tmp}/f*.png")))
+                if talking:
+                    lines = not_spoken(lines, speech)
+                body.append("## on-screen text (OCR)\n" + "\n".join(lines))
         open(f"{work}/texts/{vid}.txt", "w", encoding="utf-8").write("\n".join(head) + "\n\n" + "\n\n".join(body) + "\n")
-        save_state(vid, "ok")
+        save_state(vid, DONE)
         return f"ok {vid}"
     except Exception as e:  # noqa: BLE001
         save_state(vid, f"error: {type(e).__name__}: {str(e)[:200]}")
@@ -222,8 +227,19 @@ def process(item, collection):
 
 
 collections = {c["name"]: c for c in json.load(open(f"{work}/collections.json"))["collections"]}
-pending = json.load(open(f"{work}/pending.json")) if os.path.exists(f"{work}/pending.json") else None
+pending = json.load(open(f"{work}/pending.json")) if os.path.exists(f"{work}/pending.json") and not redo else None
 order = wanted or (list(pending) if pending is not None else list(collections))
+unknown = [name for name in order if name not in collections]
+if unknown:
+    sys.exit(f"Unknown collections: {unknown}. Yours are: {list(collections)}")
+
+
+def is_done(vid):
+    value = state.get(vid, "")
+    return value == DONE if redo else value.startswith("ok")
+
+
+failed = 0
 try:
     for name in order:
         col = collections[name]
@@ -231,13 +247,14 @@ try:
         if pending is not None:
             ids = set(pending.get(name, []))
             items = [it for it in items if it["id"] in ids]
-        todo = [it for it in items if state.get(it["id"]) != "ok"]
+        todo = [it for it in items if not is_done(it["id"])]
         if limit:
             todo = todo[:limit]
         print(f"== {name}: {len(todo)} to do", flush=True)
         with ThreadPoolExecutor(3) as ex:
             for i, r in enumerate(ex.map(lambda it: process(it, name), todo), 1):
+                failed += r.startswith("ERROR")
                 print(f"[{name} {i}/{len(todo)}] {r}", flush=True)
 finally:
-    os.remove(COOKIES)
-print("DONE", flush=True)
+    remove_cookies()
+print(f"DONE, {failed} failed", flush=True)

@@ -19,7 +19,7 @@ No es una lista de enlaces. Si un vídeo dice *"mete la Suica en Apple Wallet an
 - **Solo lo nuevo cada vez:** un vídeo está hecho si su enlace está en la carpeta de archivo.
 - **Tus notas y tu estilo:** lee tu vault antes y la primera vez te propone dónde va cada colección.
 - **¿Por qué no el export oficial?** El de TikTok trae tus favoritos y los *nombres* de las colecciones, pero no qué vídeo está en cada una.
-- **Privado:** las cookies se leen en local y solo van a tiktok.com; los vídeos se borran nada más procesarlos.
+- **Privado:** las cookies se leen en local y solo van a tiktok.com; los vídeos se borran nada más procesarlos. Los scripts no suben nada y apagan la telemetría de las librerías que usan. Claude sí lee los textos extraídos y tus notas, como en cualquier sesión de Claude Code.
 
 ## Instalar
 

@@ -38,11 +38,13 @@ Requirements the user needs installed: [uv](https://docs.astral.sh/uv/) and ffmp
    nohup $S/run.sh extract.py "$V" >> <work_dir>/log.txt 2>&1 &
    ```
    Optional: collection names to do those first; `--limit N` to try a few. Watch the log for `== `, `ERROR`, `DONE`. Resumable: just run it again. Failed downloads (deleted or private videos) stay out of the archive and are retried next time.
+   To read a collection again with a newer version of the script, run sync first (the photo links expire), then `extract.py "$V" "<collection>" --redo` and `compile.py … --all`. Then add to the notes only what they do not say yet.
 3. **Read** — one collection at a time:
    ```bash
    python3 -I $S/compile.py "$V" "<collection>" /tmp/<col>.md /tmp/<col>-draft.md [--short]
    ```
-   Read it and write one draft line per video in `/tmp/<col>-draft.md`:
+   Big collections are split into `/tmp/<col>.md`, `/tmp/<col>-2.md`…: the script says how many, and you read them all. `place:` is the location the author tagged. `screen:` has names and prices nobody says out loud, but OCR misreads letters and glues words, so check a name before writing it down.
+   Write one draft line per video in `/tmp/<col>-draft.md`:
    `<id> | <author> | <Section> | <short title> | <one sentence> || <what you distilled, or ->`
    Use `--short` for large inspiration-type collections (sports clips, outfits, setups) and only dig into the videos whose speech contains advice. If text is not enough (a song with no title, a purely visual video), download it with yt-dlp and look at 2–3 frames.
 4. **Distill** into the target notes: read each note first and add only what is new, in the right section. Write links as `[video](v:<id>)` and resolve them:
@@ -59,7 +61,7 @@ Requirements the user needs installed: [uv](https://docs.astral.sh/uv/) and ffmp
 ## Things that save time
 
 - TikTok's official data export does **not** say which video is in which collection; `sync.py` uses the web API with the user's own browser session instead.
-- Tesseract is useless for text over photos; RapidOCR works. OCR on every frame of a talking video only repeats the subtitles, so `extract.py` skips it when there is speech.
+- Tesseract is useless for text over photos; RapidOCR works. When someone is talking, most on-screen text repeats the speech, so `extract.py` keeps only the lines that add something. `"with_speech": false` under `ocr` skips those videos and is faster, but loses shop names and prices.
 - Some TikTok subtitles come as JSON (`{"utterances": …}`); `extract.py` handles both formats.
 - Age-restricted videos need the session cookies for the download too; `extract.py` writes a temporary cookie file and deletes it at the end.
 - Respect the user's data: cookies never leave their machine (they are only sent to tiktok.com), videos are deleted right after processing, and nothing is published anywhere.

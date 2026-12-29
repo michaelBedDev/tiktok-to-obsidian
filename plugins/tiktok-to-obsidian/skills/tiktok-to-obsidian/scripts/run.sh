@@ -13,6 +13,12 @@ if command -v nvidia-smi >/dev/null 2>&1; then
   PKGS+=(--with nvidia-cublas-cu12 --with 'nvidia-cudnn-cu12==9.*')
 fi
 
+VAULT="$2"
+[ -d "$VAULT" ] || { echo "Usage: run.sh <script.py> <vault> [args...] (no such vault: $VAULT)"; exit 1; }
+VAULT="$(cd "$VAULT" && pwd)"
+SCRIPT="$DIR/$1"
+shift 2
+
 exec uv run --quiet "${PKGS[@]}" bash -c '
 LIBS=$(python -c "
 try:
@@ -22,4 +28,4 @@ except ImportError:
     print(\"\")
 ")
 export LD_LIBRARY_PATH="$LIBS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-cd "$0" && exec python -I "$@"' "$DIR" "$@"
+exec python -I "$@"' run.sh "$SCRIPT" "$VAULT" "$@"

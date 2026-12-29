@@ -36,7 +36,7 @@ It works for any kind of collection: songs to learn on the piano (with chord cha
 your browser session ─► list your collections and their videos (only the new ones)
                      ─► for each video: description + speech + on-screen text
                             speech: TikTok's own subtitles, or Whisper
-                            on-screen text: OCR (only when there is little speech, and for photo carousels)
+                            on-screen text: OCR (if someone is talking, only what they don't say out loud)
                      ─► Claude reads them and writes:
                             1. the useful bits into your existing notes
                             2. one archive note per collection (one line per video)
@@ -45,7 +45,7 @@ your browser session ─► list your collections and their videos (only the new
 - **Only new videos each run.** A video is done when its link is in the archive folder. Nothing else to keep in sync.
 - **Your existing notes, your style.** It reads your vault first and follows its conventions. On the first run it proposes where each collection goes and asks you.
 - **Why not the official data export?** TikTok's export lists your favorites and the *names* of your collections, but not which video is in which collection. The plugin uses TikTok's web API with your own logged-in browser session instead.
-- **Private.** Cookies are read locally and only sent to tiktok.com. Videos are downloaded to a temp folder and deleted right after. Nothing is uploaded anywhere.
+- **Private.** Cookies are read locally and only sent to tiktok.com. Videos are downloaded to a temp folder and deleted right after. The scripts upload nothing and turn off the telemetry of the libraries they use; the only other downloads are the Python packages and the Whisper model. Claude does read the extracted texts and your notes, as in any Claude Code session.
 
 ## Install
 
@@ -78,7 +78,7 @@ See [`config.example.json`](plugins/tiktok-to-obsidian/skills/tiktok-to-obsidian
 | `archive_folder` | Folder in the vault for the archive notes (default `TikTok`). |
 | `language` | Language your notes are written in. |
 | `whisper` | `enabled`, `model` (`base`, `small`, `large-v3-turbo`…), `device` (`auto`, `cuda`, `cpu`). |
-| `ocr` | `enabled`. |
+| `ocr` | `enabled`; `with_speech` (default `true`) also reads the screen when someone is talking. Slower, but it catches shop names and prices. |
 | `collections` | Per TikTok collection: the archive note title and the notes to distill into. |
 
 The scripts work without Claude too (`scripts/sync.py`, `extract.py`, `compile.py`, `archive.py`); Claude does the reading and writing.

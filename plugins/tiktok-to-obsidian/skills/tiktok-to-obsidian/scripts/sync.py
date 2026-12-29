@@ -34,12 +34,21 @@ if not sec_uid:
 
 
 def get_json(url, params):
+    """An unreadable answer stops the run: taken as empty, it would hide the videos of a collection."""
+    problem = ""
     for _ in range(3):
         r = s.get(url, params=params)
-        if r.text:
-            return r.json()
+        try:
+            d = r.json()
+        except ValueError:
+            problem = f"HTTP {r.status_code}, not JSON"
+        else:
+            code = d.get("statusCode") or d.get("status_code") or 0
+            if r.status_code == 200 and code == 0:
+                return d
+            problem = f"HTTP {r.status_code}, TikTok code {code}"
         time.sleep(3)
-    return {}
+    sys.exit(f"TikTok did not answer {url} ({problem}). Nothing was marked as done: try again later.")
 
 
 collections, cursor = [], 0
@@ -56,7 +65,7 @@ json.dump({"collections": collections}, open(f"{work}/collections.json", "w"), e
 
 done = set()
 for note in glob.glob(os.path.join(cfg["vault"], cfg["archive_folder"], "*.md")):
-    done |= set(re.findall(r"/video/(\d+)", open(note, encoding="utf-8").read()))
+    done |= set(re.findall(r"/(?:video|photo)/(\d+)", open(note, encoding="utf-8").read()))
 
 pending = {}
 for col in collections:
@@ -74,7 +83,9 @@ for col in collections:
     if new:
         pending[col["name"]] = new
     mapped = "" if col["name"] in cfg["collections"] else "  (not in config yet)"
-    print(f"{col['name']}: {len(items)} videos, {len(new)} new{mapped}", flush=True)
+    gone = col["total"] - len(items)
+    missing = f", {gone} no longer listed by TikTok" if gone > 0 else ""
+    print(f"{col['name']}: {len(items)} videos, {len(new)} new{missing}{mapped}", flush=True)
     time.sleep(1)
 
 json.dump(pending, open(f"{work}/pending.json", "w"), ensure_ascii=False, indent=1)
