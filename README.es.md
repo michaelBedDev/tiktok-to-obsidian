@@ -77,12 +77,13 @@ Lee **las colecciones, no los favoritos sueltos**. Si guardas sin colección, me
 
 Necesitas [Claude Code](https://claude.com/claude-code), [uv](https://docs.astral.sh/uv/) y ffmpeg. Una gráfica NVIDIA acelera Whisper, pero no es obligatoria.
 
-```
-/plugin marketplace add michaelBedDev/tiktok-to-obsidian
-/plugin install tiktok-to-obsidian@tiktok-to-obsidian
+Pega esto en la terminal:
+
+```bash
+claude plugin marketplace add michaelBedDev/tiktok-to-obsidian && claude plugin install tiktok-to-obsidian@michaelbeddev
 ```
 
-Con la sesión de TikTok abierta en tu navegador, dile a Claude:
+Con la sesión de TikTok abierta en tu navegador, abre Claude Code y dile:
 
 > Pasa mis TikToks guardados a mi vault de Obsidian en ~/Notas
 

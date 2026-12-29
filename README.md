@@ -81,12 +81,13 @@ It reads **collections, not loose favorites**. If you save without a collection,
 
 You need [Claude Code](https://claude.com/claude-code), [uv](https://docs.astral.sh/uv/) and ffmpeg. An NVIDIA GPU makes Whisper faster but is optional (about half of TikToks already carry subtitles).
 
-```
-/plugin marketplace add michaelBedDev/tiktok-to-obsidian
-/plugin install tiktok-to-obsidian@tiktok-to-obsidian
+Paste this in your terminal:
+
+```bash
+claude plugin marketplace add michaelBedDev/tiktok-to-obsidian && claude plugin install tiktok-to-obsidian@michaelbeddev
 ```
 
-Then, in your vault (or anywhere):
+Then open Claude Code in your vault (or anywhere) and ask:
 
 > Import my saved TikToks into my Obsidian vault at ~/Notes
 
