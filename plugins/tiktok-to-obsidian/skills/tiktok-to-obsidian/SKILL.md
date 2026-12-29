@@ -24,6 +24,8 @@ Write in the language set in the config. Follow the vault's own conventions (rea
 
 Requirements the user needs installed: [uv](https://docs.astral.sh/uv/) and ffmpeg. Everything else is pulled by `run.sh` into a throwaway environment.
 
+Limits to tell the user about when they apply: only **collections** are read, not loose favorites (they can add those videos to a collection in TikTok first), and Windows is not supported.
+
 ## Each run
 
 `S=<this skill folder>/scripts`, `V=<vault>`.

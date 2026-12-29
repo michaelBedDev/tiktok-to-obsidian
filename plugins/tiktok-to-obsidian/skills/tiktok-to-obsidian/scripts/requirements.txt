@@ -1,0 +1,14 @@
+# Installed by run.sh into a throwaway environment.
+
+# On purpose without an upper limit: TikTok changes, and only a recent yt-dlp keeps up.
+yt-dlp[default,curl-cffi]>=2026.12.12
+
+# Everything else is fixed to the versions this was tested with.
+secretstorage==3.5.0; sys_platform == "linux"
+faster-whisper==1.2.1
+ctranslate2==4.9.5
+rapidocr_onnxruntime==1.4.4
+onnxruntime==1.32.0
+opencv-python==5.1.0.95
+av==19.1.0
+numpy==2.6.0

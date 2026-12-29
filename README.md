@@ -1,5 +1,7 @@
 # TikTok → Obsidian
 
+[![tests](https://github.com/michaelBedDev/tiktok-to-obsidian/actions/workflows/tests.yml/badge.svg)](https://github.com/michaelBedDev/tiktok-to-obsidian/actions/workflows/tests.yml)
+
 **You saved 1,300 TikToks "for later". You never watched them again.**
 
 This is a [Claude Code](https://claude.com/claude-code) plugin that watches them for you and writes down what matters, in the notes you already have.
@@ -33,19 +35,47 @@ It works for any kind of collection: songs to learn on the piano (with chord cha
 ## How it works
 
 ```
-your browser session ─► list your collections and their videos (only the new ones)
-                     ─► for each video: description + speech + on-screen text
-                            speech: TikTok's own subtitles, or Whisper
-                            on-screen text: OCR (if someone is talking, only what they don't say out loud)
-                     ─► Claude reads them and writes:
-                            1. the useful bits into your existing notes
-                            2. one archive note per collection (one line per video)
+  YOUR BROWSER, logged in to TikTok
+              │  your session, no password
+              ▼
+      ┌───────────────┐
+      │ 1. sync       │  your collections,
+      │               │  only the new videos
+      └───────┬───────┘
+              ▼
+      ┌───────────────┐  speech: subtitles or Whisper
+      │ 2. extract    │  on-screen text: OCR
+      │               │  the tagged place
+      └───────┬───────┘
+              ▼
+      ┌───────────────┐
+      │ 3. Claude     │  keeps what is useful,
+      │ reads the text│  merges what is repeated
+      └───────┬───────┘
+              ▼
+      ┌───────────────┐
+      │ 4. your notes │  one line per tip, with its link,
+      │               │  and one archive note per collection
+      └───────────────┘
 ```
+
+Steps 1 and 2 run on your computer. In step 3 Claude gets the text, not the video.
 
 - **Only new videos each run.** A video is done when its link is in the archive folder. Nothing else to keep in sync.
 - **Your existing notes, your style.** It reads your vault first and follows its conventions. On the first run it proposes where each collection goes and asks you.
 - **Why not the official data export?** TikTok's export lists your favorites and the *names* of your collections, but not which video is in which collection. The plugin uses TikTok's web API with your own logged-in browser session instead.
-- **Private.** Cookies are read locally and only sent to tiktok.com. Videos are downloaded to a temp folder and deleted right after. The scripts upload nothing and turn off the telemetry of the libraries they use; the only other downloads are the Python packages and the Whisper model. Claude does read the extracted texts and your notes, as in any Claude Code session.
+- **Private.** Cookies are read locally and only sent to tiktok.com. Videos are downloaded to a temp folder and deleted right after. The scripts upload nothing and turn off the telemetry of the libraries they use; the only other downloads are Python, its packages and the Whisper model. Claude does read the extracted texts and your notes, as in any Claude Code session.
+
+## Where it works
+
+| System | Status |
+| --- | --- |
+| Linux | Tested: 260 videos in a row, none failed |
+| macOS 15 or later, Apple Silicon | Not tested yet. [Tell me how it goes](https://github.com/michaelBedDev/tiktok-to-obsidian/issues) |
+| macOS on Intel | No: one of the libraries no longer supports it |
+| Windows | No |
+
+It reads **collections, not loose favorites**. If you save without a collection, add those videos to one in TikTok first.
 
 ## Install
 
@@ -89,6 +119,10 @@ The scripts work without Claude too (`scripts/sync.py`, `extract.py`, `compile.p
 - It does not redistribute anyone's videos: your notes only link to them.
 - Check TikTok's terms for your use case. Use at your own risk.
 
+## Contributing
+
+It started as a tool for my own trip, so there is plenty to improve: loose favorites, other sources, macOS. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to help and [CHANGELOG.md](CHANGELOG.md) for what has changed.
+
 ## License
 
-MIT
+[MIT](LICENSE)

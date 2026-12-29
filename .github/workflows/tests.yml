@@ -1,0 +1,41 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Lint
+        run: |
+          uvx ruff@0.17.8 check .
+          shellcheck plugins/tiktok-to-obsidian/skills/tiktok-to-obsidian/scripts/run.sh
+      - name: Test
+        run: uv run --no-project --python 3.13 --with pytest==9.2.0 pytest tests
+
+  # The offline tests do not load the heavy libraries. This checks that they still install and load together.
+  libraries:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install and load
+        run: >
+          uv run --no-project --python 3.13
+          --with-requirements plugins/tiktok-to-obsidian/skills/tiktok-to-obsidian/scripts/requirements.txt
+          python -c "import curl_cffi, faster_whisper, yt_dlp; from rapidocr_onnxruntime import RapidOCR; RapidOCR()"
+        env:
+          ORT_DISABLE_TELEMETRY: "1"
+          HF_HUB_DISABLE_TELEMETRY: "1"

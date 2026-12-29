@@ -36,7 +36,9 @@ if redo:
     args.remove("--redo")
 limit = None
 if "--limit" in args:
-    i = args.index("--limit"); limit = int(args[i + 1]); del args[i:i + 2]
+    i = args.index("--limit")
+    limit = int(args[i + 1])
+    del args[i:i + 2]
 cfg = load_config(args[0])
 wanted = args[1:]
 if redo and not wanted:
@@ -50,8 +52,9 @@ s = tiktok_session(jar)
 
 # A cookie file for yt-dlp (age-restricted videos need the session). Only the user can read it, and it is
 # deleted however the script ends.
-from yt_dlp import YoutubeDL
-from yt_dlp.cookies import YoutubeDLCookieJar
+from yt_dlp import YoutubeDL  # noqa: E402  # slow to load, so only after the config is known to be fine
+from yt_dlp.cookies import YoutubeDLCookieJar  # noqa: E402
+
 COOKIES = f"{work}/cookies.txt"
 
 
@@ -90,25 +93,28 @@ if cfg["whisper"]["enabled"]:
             model = None
 
 # ---------- OCR (optional) ----------
+# By default each engine uses every core, so several at once slow each other down. One thread per engine and one
+# pool for all the videos reads the same text in half the time. More engines than this were slower again.
 _local = threading.local()
+ocr_pool = ThreadPoolExecutor(max(2, (os.cpu_count() or 4) * 3 // 8))
 
 
 def ocr(img):
     if not hasattr(_local, "engine"):
         from rapidocr_onnxruntime import RapidOCR
-        _local.engine = RapidOCR()
+        _local.engine = RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
     result, _ = _local.engine(img)
     return [r[1] for r in (result or []) if float(r[2]) >= 0.8 and sum(ch.isalpha() for ch in r[1]) >= 3]
 
 
 def ocr_images(paths):
     seen, out = set(), []
-    with ThreadPoolExecutor(4) as ex:
-        for lines in ex.map(ocr, paths):
-            for line in lines:
-                k = norm(line)
-                if len(k) >= 4 and k not in seen:
-                    seen.add(k); out.append(line)
+    for lines in ocr_pool.map(ocr, paths):
+        for line in lines:
+            k = norm(line)
+            if len(k) >= 4 and k not in seen:
+                seen.add(k)
+                out.append(line)
     return out
 
 

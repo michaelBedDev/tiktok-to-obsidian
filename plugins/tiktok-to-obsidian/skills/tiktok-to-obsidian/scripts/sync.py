@@ -61,6 +61,9 @@ while True:
         break
     cursor = d.get("cursor")
     time.sleep(1)
+if not collections:
+    sys.exit("This TikTok account has no collections. Only collections are read, not loose favorites: "
+             "in TikTok, open your favorites, add the videos you want to a collection, and retry.")
 json.dump({"collections": collections}, open(f"{work}/collections.json", "w"), ensure_ascii=False, indent=1)
 
 done = set()

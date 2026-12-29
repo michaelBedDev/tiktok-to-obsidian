@@ -1,6 +1,6 @@
 """Offline tests with made-up videos: no TikTok account, no network.
 
-Run: uv run --no-project --with pytest pytest tests
+Run: uv run --no-project --python 3.13 --with pytest pytest tests
 """
 import json
 import pathlib
@@ -10,7 +10,8 @@ import sys
 
 import pytest
 
-SCRIPTS = pathlib.Path(__file__).parents[1] / "plugins/tiktok-to-obsidian/skills/tiktok-to-obsidian/scripts"
+ROOT = pathlib.Path(__file__).parents[1]
+SCRIPTS = ROOT / "plugins/tiktok-to-obsidian/skills/tiktok-to-obsidian/scripts"
 sys.path.insert(0, str(SCRIPTS))
 import common  # noqa: E402
 
@@ -145,6 +146,22 @@ def test_sync_stops_if_tiktok_does_not_answer(monkeypatch, vault, tmp_path):
     with pytest.raises(SystemExit, match="did not answer"):
         sync(monkeypatch, vault, FakeTikTok(broken=True))
     assert (tmp_path / "work/pending.json").read_text() == before
+
+
+def test_sync_explains_that_loose_favorites_are_not_read(monkeypatch, vault):
+    tiktok = FakeTikTok()
+    monkeypatch.setattr(tiktok, "get", lambda url, params=None: tiktok.answer(
+        {"data": {"sec_user_id": "me"}} if "account/info" in url else {"statusCode": 0}))
+    with pytest.raises(SystemExit, match="no collections"):
+        sync(monkeypatch, vault, tiktok)
+
+
+# ---------- release ----------
+def test_the_version_is_the_same_everywhere():
+    plugin = json.loads((ROOT / "plugins/tiktok-to-obsidian/.claude-plugin/plugin.json").read_text())["version"]
+    market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())["plugins"][0]["version"]
+    assert plugin == market
+    assert f"\n## {plugin} " in (ROOT / "CHANGELOG.md").read_text()
 
 
 # ---------- text ----------
